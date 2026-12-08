@@ -112,16 +112,28 @@ c.onpointermove=e=>{const p=pts.get(e.pointerId);if(!p)return;const two=pts.size
  if(two&&g>0)setZ(z*gap()/g);else{clamp();draw()}};
 c.onpointerup=c.onpointercancel=e=>pts.delete(e.pointerId);
 c.addEventListener('wheel',e=>{if(photo){e.preventDefault();setZ(z*Math.exp(-e.deltaY/600))}},{passive:false});
-let dl=null;if(window.claude&&claude.use)claude.use('downloads').then(d=>dl=d).catch(()=>{});
-let url;
-$('save').onclick=()=>{const b=$('save');b.disabled=true;$('msg').textContent='';
- const k=document.createElement('canvas');k.width=k.height=2160;paint(k.getContext('2d'),2160);
- k.toBlob(async blob=>{try{
-  if(!blob)throw 0;
-  if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(blob);$('res').src=url;
-  if(!dl)throw 0;
-  await dl.save({filename:'KATF-69-campaign.jpg',data:blob});$('msg').textContent='ചിത്രം തയ്യാറായി.';
- }catch(_){if(blob){$('out').hidden=false;$('msg').textContent='താഴെയുള്ള ചിത്രത്തിൽ അമർത്തിപ്പിടിച്ച് (കമ്പ്യൂട്ടറിൽ റൈറ്റ് ക്ലിക്ക്) സേവ് ചെയ്യുക.';$('msg').scrollIntoView()}
-  else $('msg').textContent='ചിത്രം തയ്യാറാക്കാനായില്ല. വീണ്ടും ശ്രമിക്കുക.'}
- b.disabled=false},'image/jpeg',.93)};
+// Saving. Inside Claude the viewer saves the file; opened as an ordinary web page, the browser does.
+const framed=window.self!==window.top;let dl,url;
+const ready=new Promise(ok=>{let n=0;const look=()=>{if(window.claude&&claude.use)claude.use('downloads').then(ok,()=>ok(null));
+ else if(framed&&n++<100)setTimeout(look,100);else ok(null)};look()}).then(d=>dl=d||null);
+// Built synchronously so the save still counts as part of the tap
+function make(){const n=document.createElement('canvas');n.width=n.height=2160;paint(n.getContext('2d'),2160);
+ const s=atob(n.toDataURL('image/jpeg',.93).split(',')[1]),o=new Uint8Array(s.length);for(let i=0;i<s.length;i++)o[i]=s.charCodeAt(i);
+ return new Blob([o],{type:'image/jpeg'})}
+const NAME='KATF-69-campaign.jpg',say=m=>$('msg').textContent=m;
+function viaBrowser(blob){if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(blob);const l=document.createElement('a');l.href=url;l.download=NAME;document.body.append(l);l.click();l.remove()}
+function manual(blob,why){if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(blob);$('res').src=url;$('out').hidden=false;
+ say('ഈ ആപ്പിൽ നേരിട്ട് ഡൗൺലോഡ് ലഭ്യമല്ല ('+why+'). പേജ് Chrome-ൽ തുറക്കുക, അല്ലെങ്കിൽ താഴെയുള്ള ചിത്രം അമർത്തിപ്പിടിച്ച് സേവ് ചെയ്യുക.')}
+$('save').onclick=async()=>{const b=$('save');b.disabled=true;$('out').hidden=true;say('');let blob;
+ try{blob=make();
+  if(dl===undefined&&framed){say('ഡൗൺലോഡ് തയ്യാറാക്കുന്നു…');await Promise.race([ready,new Promise(r=>setTimeout(r,15000))])}
+  if(dl){await dl.save({filename:NAME,data:blob});say('ഡൗൺലോഡ് ചെയ്തു.')}
+  else if(!framed){viaBrowser(blob);say('ഡൗൺലോഡ് ചെയ്തു.')}
+  else manual(blob,dl===null?'off':'wait');
+ }catch(e){const w=e&&e.code;
+  if(!blob)say('ചിത്രം തയ്യാറാക്കാനായില്ല. വീണ്ടും ശ്രമിക്കുക.');
+  else if(w==='declined')say('ഡൗൺലോഡ് റദ്ദായി. വീണ്ടും അമർത്തി വരുന്ന സന്ദേശത്തിൽ അനുമതി നൽകുക.');
+  else if(w==='rate_limited')say('കുറച്ച് കഴിഞ്ഞ് വീണ്ടും അമർത്തുക.');
+  else manual(blob,w||'error')}
+ b.disabled=false};
 }</script></body></html>
